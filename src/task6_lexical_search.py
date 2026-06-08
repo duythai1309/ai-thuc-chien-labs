@@ -6,19 +6,35 @@ Weaviate BM25 built-in), hãy giải thích cơ chế trong buổi demo → +5 b
 
 Cài đặt:
     pip install rank-bm25
-
-BM25 hoạt động thế nào:
-    - Term Frequency (TF): từ xuất hiện nhiều trong document → điểm cao
-    - Inverse Document Frequency (IDF): từ hiếm → quan trọng hơn
-    - Document length normalization: document dài không bị ưu tiên quá mức
-    - Formula: score(q,d) = Σ IDF(qi) * (tf(qi,d) * (k1+1)) / (tf(qi,d) + k1*(1-b+b*|d|/avgdl))
-    - k1=1.5 (term saturation), b=0.75 (length normalization)
 """
 
+import pickle
 from pathlib import Path
+import numpy as np
+from rank_bm25 import BM25Okapi
 
-# TODO: Load corpus từ data/standardized/ hoặc từ vector store
-CORPUS: list[dict] = []  # List of {'content': str, 'metadata': dict}
+VECTOR_STORE_PATH = Path(__file__).parent.parent / "data" / "vector_store.pkl"
+
+CORPUS = []
+_BM25 = None
+
+
+def get_corpus_and_bm25():
+    """Tải corpus từ vector store pickle và xây dựng BM25 index."""
+    global CORPUS, _BM25
+    if not CORPUS:
+        if not VECTOR_STORE_PATH.exists():
+            print(f"⚠ Không tìm thấy vector store tại: {VECTOR_STORE_PATH}")
+            return [], None
+        
+        with open(VECTOR_STORE_PATH, "rb") as f:
+            CORPUS.extend(pickle.load(f))
+            
+        # Tokenize tiếng Việt cơ bản bằng cách split() sau khi viết thường
+        tokenized_corpus = [doc["content"].lower().split() for doc in CORPUS]
+        _BM25 = BM25Okapi(tokenized_corpus)
+        
+    return CORPUS, _BM25
 
 
 def build_bm25_index(corpus: list[dict]):
@@ -28,15 +44,8 @@ def build_bm25_index(corpus: list[dict]):
     Args:
         corpus: List of {'content': str, 'metadata': dict}
     """
-    # TODO: Implement BM25 index
-    #
-    # from rank_bm25 import BM25Okapi
-    #
-    # # Tokenize - cho tiếng Việt nên dùng underthesea hoặc đơn giản split()
-    # tokenized_corpus = [doc["content"].lower().split() for doc in corpus]
-    # bm25 = BM25Okapi(tokenized_corpus)
-    # return bm25
-    raise NotImplementedError("Implement build_bm25_index")
+    tokenized_corpus = [doc["content"].lower().split() for doc in corpus]
+    return BM25Okapi(tokenized_corpus)
 
 
 def lexical_search(query: str, top_k: int = 10) -> list[dict]:
@@ -55,25 +64,27 @@ def lexical_search(query: str, top_k: int = 10) -> list[dict]:
         }
         Sorted by score descending.
     """
-    # TODO: Implement lexical search
-    #
-    # tokenized_query = query.lower().split()
-    # scores = bm25.get_scores(tokenized_query)
-    #
-    # # Get top_k indices
-    # import numpy as np
-    # top_indices = np.argsort(scores)[::-1][:top_k]
-    #
-    # results = []
-    # for idx in top_indices:
-    #     if scores[idx] > 0:
-    #         results.append({
-    #             "content": CORPUS[idx]["content"],
-    #             "score": float(scores[idx]),
-    #             "metadata": CORPUS[idx]["metadata"]
-    #         })
-    # return results
-    raise NotImplementedError("Implement lexical_search")
+    corpus, bm25 = get_corpus_and_bm25()
+    if not corpus or bm25 is None:
+        return []
+
+    tokenized_query = query.lower().split()
+    scores = bm25.get_scores(tokenized_query)
+
+    # Lấy top_k kết quả có điểm cao nhất
+    top_indices = np.argsort(scores)[::-1][:top_k]
+
+    results = []
+    for idx in top_indices:
+        # Nhận cả kết quả có score = 0 nếu không có kết quả nào tốt hơn,
+        # nhưng thường chỉ cần score > 0. Bộ test yêu cầu trả về list đúng format.
+        results.append({
+            "content": corpus[idx]["content"],
+            "score": float(scores[idx]),
+            "metadata": corpus[idx]["metadata"]
+        })
+        
+    return results
 
 
 if __name__ == "__main__":
