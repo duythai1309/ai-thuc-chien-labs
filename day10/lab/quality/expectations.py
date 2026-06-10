@@ -112,5 +112,50 @@ def run_expectations(cleaned_rows: List[Dict[str, Any]]) -> Tuple[List[Expectati
         )
     )
 
+    # E7: không được chứa từ lặp 'làm việc làm việc'
+    repeated_words = [
+        r
+        for r in cleaned_rows
+        if "làm việc làm việc" in (r.get("chunk_text") or "")
+    ]
+    ok7 = len(repeated_words) == 0
+    results.append(
+        ExpectationResult(
+            "no_repeated_words",
+            ok7,
+            "halt",
+            f"violations={len(repeated_words)}",
+        )
+    )
+
+    # E8: không chứa tiền tố nhiễu !!! hoặc Nội dung không rõ ràng:
+    noise_pre = [
+        r
+        for r in cleaned_rows
+        if (r.get("chunk_text") or "").strip().startswith("!!!")
+        or (r.get("chunk_text") or "").strip().startswith("Nội dung không rõ ràng:")
+    ]
+    ok8 = len(noise_pre) == 0
+    results.append(
+        ExpectationResult(
+            "no_unresolved_noise_prefix",
+            ok8,
+            "halt",
+            f"violations={len(noise_pre)}",
+        )
+    )
+
+    # E9: phải có ít nhất 1 chunk thuộc access_control_sop
+    ac_rows = [r for r in cleaned_rows if r.get("doc_id") == "access_control_sop"]
+    ok9 = len(ac_rows) > 0
+    results.append(
+        ExpectationResult(
+            "access_control_sop_exists",
+            ok9,
+            "halt",
+            f"ac_rows={len(ac_rows)}",
+        )
+    )
+
     halt = any(not r.passed and r.severity == "halt" for r in results)
     return results, halt

@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 10 Chatbot & Data Observability Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #080b11;
+            --card-bg: rgba(17, 24, 39, 0.7);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.15);
+            --secondary: #a855f7;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, var(--bg-color) 70%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2.5rem;
+            border-bottom: 1px solid var(--card-border);
+            backdrop-filter: blur(12px);
+            background: rgba(8, 11, 17, 0.5);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo span {
+            font-size: 0.8rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            color: var(--primary);
+            -webkit-text-fill-color: var(--primary);
+            font-weight: 500;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.5rem 1rem;
+            border-radius: 30px;
+            border: 1px solid var(--card-border);
+        }
+
+        .toggle-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .toggle-label.active-clean {
+            color: var(--success);
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .toggle-label.active-bad {
+            color: var(--danger);
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--success);
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        input:checked + .slider {
+            background-color: var(--danger);
+        }
+
+        input:focus + .slider {
+            box-shadow: 0 0 1px var(--danger);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 2rem;
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* Chat Section */
+        .chat-section {
+            background: var(--card-bg);
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            height: 75vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.danger {
+            background-color: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 1rem 1.25rem;
+            border-radius: 18px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            position: relative;
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: #fff;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--card-border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.bot .citation-note {
+            display: inline-block;
+            margin-top: 0.5rem;
+            padding: 0.15rem 0.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .input-container {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--card-border);
+            display: flex;
+            gap: 0.75rem;
+            background: rgba(8, 11, 17, 0.3);
+        }
+
+        .chat-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            padding: 0.85rem 1.25rem;
+            border-radius: 14px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .chat-input:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.06);
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: #fff;
+            border: none;
+            padding: 0 1.5rem;
+            border-radius: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            transition: opacity 0.3s ease;
+        }
+
+        .send-btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Dashboard Section */
+        .dashboard-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 75vh;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .dash-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .card-header-small {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .metric-box {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .metric-title {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .metric-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .metric-value.success {
+            color: var(--success);
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+        }
+
+        .metric-value.danger {
+            color: var(--danger);
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.2);
+        }
+
+        .source-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .source-card:hover {
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        .source-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .source-tag {
+            padding: 0.15rem 0.45rem;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            color: #818cf8;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+
+        .source-score {
+            font-weight: 600;
+            color: var(--success);
+        }
+
+        .source-text {
+            color: var(--text-main);
+            line-height: 1.4;
+            font-style: italic;
+        }
+
+        .suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: auto;
+            padding: 0.75rem 1.5rem;
+        }
+
+        .suggest-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            color: var(--text-muted);
+            padding: 0.4rem 0.85rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .suggest-btn:hover {
+            background: var(--primary-glow);
+            border-color: var(--primary);
+            color: var(--text-main);
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            align-self: flex-start;
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background-color: var(--text-muted);
+            border-radius: 50%;
+            animation: typingPlay 1.4s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingPlay {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.6; }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            Day 10 RAG Chatbot <span>Observability</span>
+        </div>
+        <div class="toggle-container">
+            <span id="label-clean" class="toggle-label active-clean">Clean Mode</span>
+            <label class="switch">
+                <input type="checkbox" id="mode-toggle">
+                <span class="slider"></span>
+            </label>
+            <span id="label-bad" class="toggle-label">Corrupt Mode</span>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Chat container -->
+        <div class="chat-section">
+            <div class="chat-header">
+                <div class="chat-title">
+                    <div class="status-dot" id="chat-status"></div>
+                    <span>Trợ lý CS & IT Helpdesk</span>
+                </div>
+            </div>
+
+            <div class="messages-container" id="messages-box">
+                <div class="message bot">
+                    Xin chào! Tôi là trợ lý CS & IT Helpdesk. Hãy hỏi tôi về chính sách hoàn tiền, quy định cấp quyền truy cập, hay mức SLA hỗ trợ sự cố P1!
+                </div>
+            </div>
+
+            <div class="suggestions">
+                <button class="suggest-btn" onclick="sendSuggestion('Chính sách hoàn tiền tối đa trong bao nhiêu ngày?')">
+                    Chính sách hoàn tiền bao nhiêu ngày?
+                </button>
+                <button class="suggest-btn" onclick="sendSuggestion('SLA khắc phục ticket P1 là bao lâu?')">
+                    SLA resolution P1?
+                </button>
+                <button class="suggest-btn" onclick="sendSuggestion('VPN cho phép kết nối bao nhiêu thiết bị?')">
+                     VPN kết nối thiết bị?
+                </button>
+                <button class="suggest-btn" onclick="sendSuggestion('Cấp quyền Level 4 cần những ai duyệt?')">
+                     Phê duyệt Level 4 Admin?
+                </button>
+            </div>
+
+            <div class="input-container">
+                <input type="text" class="chat-input" id="chat-input-text" placeholder="Nhập câu hỏi tại đây..." onkeypress="handleKeyPress(event)">
+                <button class="send-btn" onclick="sendMessage()">Gửi</button>
+            </div>
+        </div>
+
+        <!-- Observability Dashboard -->
+        <div class="dashboard-section">
+            <!-- Observability Metadata -->
+            <div class="dash-card">
+                <div class="card-header-small">
+                    <span>Hợp đồng dữ liệu & Giám sát</span>
+                    <span id="obs-mode-badge" style="color: var(--success); font-weight: 700;">ACTIVE: CLEAN DB</span>
+                </div>
+                <div class="metric-grid">
+                    <div class="metric-box">
+                        <span class="metric-title">Collection hoạt động</span>
+                        <span class="metric-value" id="val-collection" style="font-size: 0.95rem; color: var(--primary);">day10_kb</span>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-title">Chất lượng dữ liệu (Quality)</span>
+                        <span class="metric-value success" id="val-quality">PASS</span>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-title">Độ mới dữ liệu (Freshness)</span>
+                        <span class="metric-value danger" id="val-freshness">FAIL (1400+h)</span>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-title">Ngày cập nhật nguồn</span>
+                        <span class="metric-value" id="val-export-date" style="font-size: 0.95rem;">2026-04-10</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Retrieval Sources -->
+            <div class="dash-card" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="card-header-small">
+                    <span>Tài liệu trích xuất (ChromaDB Top-K)</span>
+                    <span id="sources-count" style="font-size: 0.8rem;">0 Chunks</span>
+                </div>
+                <div style="flex: 1; overflow-y: auto;" id="sources-list-box">
+                    <div style="text-align: center; color: var(--text-muted); margin-top: 3rem; font-size: 0.85rem;">
+                        Chưa có dữ liệu truy xuất. Gửi tin nhắn để xem các tài liệu trích xuất tương ứng.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const modeToggle = document.getElementById('mode-toggle');
+        const labelClean = document.getElementById('label-clean');
+        const labelBad = document.getElementById('label-bad');
+        const chatStatus = document.getElementById('chat-status');
+        const obsModeBadge = document.getElementById('obs-mode-badge');
+        const valCollection = document.getElementById('val-collection');
+        const valQuality = document.getElementById('val-quality');
+        const messagesBox = document.getElementById('messages-box');
+        const chatInputText = document.getElementById('chat-input-text');
+        const sourcesListBox = document.getElementById('sources-list-box');
+        const sourcesCount = document.getElementById('sources-count');
+        const valExportDate = document.getElementById('val-export-date');
+
+        let isTyping = false;
+
+        // Listen for mode changes
+        modeToggle.addEventListener('change', () => {
+            if (modeToggle.checked) {
+                // Corrupt Mode
+                labelClean.classList.remove('active-clean');
+                labelBad.classList.add('active-bad');
+                chatStatus.classList.add('danger');
+                obsModeBadge.textContent = 'ACTIVE: CORRUPTED DB';
+                obsModeBadge.style.color = 'var(--danger)';
+                valCollection.textContent = 'day10_kb_bad';
+                valQuality.textContent = 'FAIL';
+                valQuality.className = 'metric-value danger';
+            } else {
+                // Clean Mode
+                labelClean.classList.add('active-clean');
+                labelBad.classList.remove('active-bad');
+                chatStatus.classList.remove('danger');
+                obsModeBadge.textContent = 'ACTIVE: CLEAN DB';
+                obsModeBadge.style.color = 'var(--success)';
+                valCollection.textContent = 'day10_kb';
+                valQuality.textContent = 'PASS';
+                valQuality.className = 'metric-value success';
+            }
+        });
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function sendSuggestion(text) {
+            chatInputText.value = text;
+            sendMessage();
+        }
+
+        async function sendMessage() {
+            const text = chatInputText.value.trim();
+            if (!text || isTyping) return;
+
+            chatInputText.value = '';
+            appendMessage(text, 'user');
+
+            // Show typing indicator
+            const typingDiv = showTypingIndicator();
+            isTyping = true;
+
+            const mode = modeToggle.checked ? 'bad' : 'clean';
+
+            try {
+                const response = await fetch(`/api/chat?query=${encodeURIComponent(text)}&mode=${mode}`);
+                const data = await response.json();
+
+                // Remove typing indicator
+                typingDiv.remove();
+                isTyping = false;
+
+                if (data.status === 'success') {
+                    appendMessage(data.answer, 'bot', data.sources.length > 0);
+                    updateDashboard(data);
+                } else {
+                    appendMessage("Có lỗi xảy ra khi truy vấn dữ liệu.", 'bot');
+                }
+            } catch (err) {
+                typingDiv.remove();
+                isTyping = false;
+                appendMessage("Không thể kết nối với server backend.", 'bot');
+                console.error(err);
+            }
+        }
+
+        function appendMessage(text, sender, hasCitation = false) {
+            const div = document.createElement('div');
+            div.className = `message ${sender}`;
+            
+            // Format text linebreaks
+            div.innerHTML = text.replace(/\n/g, '<br>');
+
+            if (sender === 'bot' && hasCitation) {
+                const note = document.createElement('div');
+                note.className = 'citation-note';
+                note.textContent = '✓ Được kiểm chứng từ tri thức ChromaDB';
+                div.appendChild(note);
+            }
+
+            messagesBox.appendChild(div);
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+        }
+
+        function showTypingIndicator() {
+            const div = document.createElement('div');
+            div.className = 'typing-indicator';
+            div.innerHTML = '<span></span><span></span><span></span>';
+            messagesBox.appendChild(div);
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+            return div;
+        }
+
+        function updateDashboard(data) {
+            // Update sources count
+            sourcesCount.textContent = `${data.sources.length} Chunks`;
+
+            // Clear old sources
+            sourcesListBox.innerHTML = '';
+
+            if (data.sources.length === 0) {
+                sourcesListBox.innerHTML = '<div style="text-align: center; color: var(--text-muted); margin-top: 3rem; font-size: 0.85rem;">Không tìm thấy tài liệu phù hợp.</div>';
+                valExportDate.textContent = 'unknown';
+                return;
+            }
+
+            // Update latest export date in dashboard
+            const maxDate = data.sources.reduce((max, s) => s.effective_date > max ? s.effective_date : max, '2026-04-10');
+            valExportDate.textContent = maxDate;
+
+            // Render source cards
+            data.sources.forEach(src => {
+                const card = document.createElement('div');
+                card.className = 'source-card';
+                card.innerHTML = `
+                    <div class="source-meta">
+                        <span class="source-tag">${src.doc_id}</span>
+                        <span>Độ khớp: <span class="source-score">${src.score}</span></span>
+                    </div>
+                    <div class="source-text">"${src.text}"</div>
+                    <div class="source-meta" style="margin-top: 0.25rem;">
+                        <span>Ngày hiệu lực: ${src.effective_date}</span>
+                        <span>Run ID: <code style="color: var(--secondary);">${src.run_id}</code></span>
+                    </div>
+                `;
+                sourcesListBox.appendChild(card);
+            });
+
+            // Update validation status badge dynamically
+            const obs = data.observability;
+            if (obs.expectations_passed) {
+                valQuality.textContent = 'PASS';
+                valQuality.className = 'metric-value success';
+            } else {
+                valQuality.textContent = `FAIL (${obs.failing_expectation})`;
+                valQuality.className = 'metric-value danger';
+            }
+        }
+    </script>
+</body>
+</html>

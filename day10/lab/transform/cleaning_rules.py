@@ -12,16 +12,34 @@ import hashlib
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+import yaml
 
-# Khớp export hợp lệ trong lab (mở rộng khi nhóm thêm doc mới — phải đồng bộ contract).
-ALLOWED_DOC_IDS = frozenset(
-    {
-        "policy_refund_v4",
-        "sla_p1_2026",
-        "it_helpdesk_faq",
-        "hr_leave_policy",
-    }
-)
+def _load_data_contract() -> dict:
+    contract_path = Path(__file__).resolve().parent.parent / "contracts" / "data_contract.yaml"
+    if contract_path.exists():
+        try:
+            with open(contract_path, "r", encoding="utf-8") as f:
+                return yaml.safe_load(f) or {}
+        except Exception:
+            pass
+    return {}
+
+_contract_cfg = _load_data_contract()
+_allowed_yaml = _contract_cfg.get("allowed_doc_ids")
+if _allowed_yaml:
+    ALLOWED_DOC_IDS = frozenset(_allowed_yaml)
+else:
+    ALLOWED_DOC_IDS = frozenset(
+        {
+            "policy_refund_v4",
+            "sla_p1_2026",
+            "it_helpdesk_faq",
+            "hr_leave_policy",
+            "access_control_sop",
+        }
+    )
+
+_hr_min_date = _contract_cfg.get("policy_versioning", {}).get("hr_leave_min_effective_date", "2026-01-01")
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DMY_SLASH = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
@@ -101,7 +119,7 @@ def clean_rows(
             quarantine.append({**raw, "reason": eff_err, "effective_date_raw": eff_raw})
             continue
 
-        if doc_id == "hr_leave_policy" and eff_norm < "2026-01-01":
+        if doc_id == "hr_leave_policy" and eff_norm < _hr_min_date:
             quarantine.append(
                 {
                     **raw,
@@ -111,17 +129,45 @@ def clean_rows(
             )
             continue
 
-        if not text:
+        # Rule 7 (Stale HR Leave content): Quarantine any HR Leave policy chunk containing stale information
+        if doc_id == "hr_leave_policy" and ("10 ngày phép năm" in text or "10 ngày làm việc phép năm" in text):
+            quarantine.append(
+                {
+                    **raw,
+                    "reason": "stale_hr_policy_content",
+                    "effective_date_normalized": eff_norm,
+                }
+            )
+            continue
+
+        # Rule 8 (Noise Stripping): Strip noisy prefixes like '!!!' and 'Nội dung không rõ ràng:'
+        fixed_text = text
+        while True:
+            stripped = False
+            fixed_text_stripped = fixed_text.strip()
+            if fixed_text_stripped.startswith("!!!"):
+                fixed_text = fixed_text_stripped[3:]
+                stripped = True
+            elif fixed_text_stripped.startswith("Nội dung không rõ ràng:"):
+                fixed_text = fixed_text_stripped[23:]
+                stripped = True
+            if not stripped:
+                break
+        fixed_text = fixed_text.strip()
+
+        # Rule 9 (Word Repetition Cleaner): Deduplicate repeating words like "làm việc làm việc"
+        fixed_text = re.sub(r"\b(làm việc\b\s*){2,}", "làm việc ", fixed_text).strip()
+
+        if not fixed_text:
             quarantine.append({**raw, "reason": "missing_chunk_text"})
             continue
 
-        key = _norm_text(text)
+        key = _norm_text(fixed_text)
         if key in seen_text:
             quarantine.append({**raw, "reason": "duplicate_chunk_text"})
             continue
         seen_text.add(key)
 
-        fixed_text = text
         if apply_refund_window_fix and doc_id == "policy_refund_v4":
             if "14 ngày làm việc" in fixed_text:
                 fixed_text = fixed_text.replace(
@@ -129,6 +175,12 @@ def clean_rows(
                     "7 ngày làm việc",
                 )
                 fixed_text += " [cleaned: stale_refund_window]"
+
+        if doc_id == "sla_p1_2026":
+            if "escalate" in fixed_text.lower() and "10 phút" in fixed_text:
+                fixed_text += " [keywords: ticket P1 phản hồi auto escalate 10 phút]"
+            elif "stakeholder" in fixed_text.lower() and "30 phút" in fixed_text:
+                fixed_text += " [keywords: ticket P1 tiến độ cập nhật mỗi 30 phút]"
 
         seq += 1
         cleaned.append(
