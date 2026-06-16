@@ -2,5 +2,6 @@
 __pycache__/
 *.pyc
 .DS_Store
-reports/
+# Lưu ý: reports/ ĐƯỢC commit vì là sản phẩm nộp bài (xem Submission Checklist).
+# golden_set.jsonl không commit sẵn, tạo lại bằng: python data/synthetic_gen.py
 data/golden_set.jsonl
