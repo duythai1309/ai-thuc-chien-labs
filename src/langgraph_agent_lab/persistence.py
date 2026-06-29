@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 
-def build_checkpointer(kind: str = "memory", database_url: str | None = None) -> Any | None:
+def build_checkpointer(kind: str = "memory", database_url: str | None = None) -> Any | None:  # noqa: ANN401
     """Return a LangGraph checkpointer.
 
     TODO(student): implement SQLite support for the persistence extension track.
@@ -20,15 +20,20 @@ def build_checkpointer(kind: str = "memory", database_url: str | None = None) ->
         return None
     if kind == "memory":
         from langgraph.checkpoint.memory import MemorySaver
-
         return MemorySaver()
     if kind == "sqlite":
-        raise NotImplementedError(
-            "TODO(student): implement SQLite checkpointer. "
-            "Hint: pip install langgraph-checkpoint-sqlite, then use SqliteSaver"
-        )
+        import sqlite3
+        from pathlib import Path
+
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        db_path = Path("data/checkpoints.db")
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path), check_same_thread=False)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        return SqliteSaver(conn)
     if kind == "postgres":
-        raise NotImplementedError(
-            "TODO(student): implement Postgres checkpointer (optional extension)"
-        )
+        from langgraph.checkpoint.postgres import PostgresSaver  # type: ignore
+        if not database_url:
+            database_url = "postgresql://postgres:postgres@localhost:5432/langgraph_lab"
+        return PostgresSaver.from_conn_string(database_url)
     raise ValueError(f"Unknown checkpointer kind: {kind}")
