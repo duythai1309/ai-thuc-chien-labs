@@ -1,0 +1,85 @@
+{
+  "metadata": {
+    "version": "Agent_V2_Optimized",
+    "baseline_version": "Agent_V1_Base",
+    "total": 55,
+    "red_team_cases": 8,
+    "judges": [
+      "gpt-4o",
+      "claude-3-5-sonnet",
+      "gemini-1.5-pro"
+    ],
+    "timestamp": "2026-06-16 23:51:39"
+  },
+  "metrics": {
+    "avg_score": 4.3704,
+    "pass_rate": 0.9273,
+    "hit_rate": 0.9792,
+    "mrr": 0.9792,
+    "faithfulness": 0.5872,
+    "relevancy": 0.831,
+    "agreement_rate": 0.85,
+    "cohens_kappa": 0.3709,
+    "conflict_rate": 0.1091,
+    "avg_latency": 0.0132,
+    "total_tokens": 16275,
+    "total_cost_usd": 0.02794,
+    "cost_per_eval_usd": 0.000508,
+    "total_runtime_sec": 0.16,
+    "position_bias_rate": 0.0364
+  },
+  "regression": {
+    "v1_metrics": {
+      "avg_score": 3.4185,
+      "pass_rate": 0.7636,
+      "hit_rate": 0.9583,
+      "mrr": 0.9375,
+      "faithfulness": 0.5226,
+      "relevancy": 0.597,
+      "agreement_rate": 0.7727,
+      "cohens_kappa": 0.3224,
+      "conflict_rate": 0.1818,
+      "avg_latency": 0.0137,
+      "total_tokens": 15217,
+      "total_cost_usd": 0.033563,
+      "cost_per_eval_usd": 0.00061,
+      "total_runtime_sec": 0.16
+    },
+    "v2_metrics": {
+      "avg_score": 4.3704,
+      "pass_rate": 0.9273,
+      "hit_rate": 0.9792,
+      "mrr": 0.9792,
+      "faithfulness": 0.5872,
+      "relevancy": 0.831,
+      "agreement_rate": 0.85,
+      "cohens_kappa": 0.3709,
+      "conflict_rate": 0.1091,
+      "avg_latency": 0.0132,
+      "total_tokens": 16275,
+      "total_cost_usd": 0.02794,
+      "cost_per_eval_usd": 0.000508,
+      "total_runtime_sec": 0.16,
+      "position_bias_rate": 0.0364
+    },
+    "release_gate": {
+      "decision": "APPROVE",
+      "quality_delta": 0.9519,
+      "hit_rate_delta": 0.0209,
+      "pass_rate_delta": 0.1637,
+      "cost_increase_pct": -16.72,
+      "checks": {
+        "quality_not_regressed": true,
+        "retrieval_not_regressed": true,
+        "pass_rate_not_regressed": true,
+        "cost_within_budget": true
+      }
+    }
+  },
+  "cost_report": {
+    "v1_total_cost_usd": 0.033563,
+    "v2_total_cost_usd": 0.02794,
+    "v2_cost_per_eval_usd": 0.000508,
+    "note": "Đề xuất giảm ~30% chi phí: route câu hỏi 'easy' sang single-judge rẻ (gpt-4o-mini) và chỉ dùng 2-judge consensus cho case khó/red-team; bật cache cho câu trùng lặp."
+  }
+}
